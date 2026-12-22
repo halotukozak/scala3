@@ -22,6 +22,7 @@ import typer.Applications.productSelectorTypes
 import reporting.trace
 import annotation.constructorOnly
 import cc.*
+import NullOpsDecorator.isNullableUnion
 import Capabilities.Capability
 import NameKinds.WildcardParamName
 import MatchTypes.isConcrete
@@ -2756,6 +2757,8 @@ class TypeComparer(@constructorOnly initctx: Context) extends ConstraintHandling
         recombine(dropIfSuper(tp1, sub), dropIfSuper(tp2, sub), tp)
       case tp: TypeVar if tp.isInstantiated =>
         dropIfSuper(tp.instanceOpt, sub)
+      case FlexibleType(hi) if sub.isSingleton && sub.widen.isNullableUnion =>
+        dropIfSuper(hi, sub)
       case _ =>
         if isSubTypeWhenFrozen(sub, tp) then NoType else tp
   end dropIfSuper
