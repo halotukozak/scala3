@@ -3763,6 +3763,14 @@ class MatchReducer(initctx: Context) extends TypeComparer(initctx) {
       }
     }
 
+    /** Is `scrut` a subtype of `pattern`, ignoring capture sets? */
+    def matchesPattern(pattern: Type, necessaryOnly: Boolean = false): Boolean =
+      def test(using Context) =
+        if necessaryOnly then TypeComparer.necessarySubType(scrut, pattern)
+        else TypeComparer.topLevelSubType(scrut, pattern)
+      if isCaptureCheckingOrSetup then withMode(Mode.IgnoreCaptures)(test)
+      else test
+
     /** Match a single case. */
     def matchCase(cas: MatchTypeCaseSpec): MatchResult = trace(i"$scrut match ${MatchTypeTrace.caseText(cas)}", matchTypes, show = true) {
       cas match
@@ -3774,7 +3782,7 @@ class MatchReducer(initctx: Context) extends TypeComparer(initctx) {
 
     def matchSubTypeTest(spec: MatchTypeCaseSpec.SubTypeTest): MatchResult =
       val disjoint = provablyDisjoint(scrut, spec.pattern)
-      if necessarySubType(scrut, spec.pattern) then
+      if matchesPattern(spec.pattern, necessaryOnly = true) then
         if disjoint then
           MatchResult.ReducedAndDisjoint
         else
@@ -3973,7 +3981,7 @@ class MatchReducer(initctx: Context) extends TypeComparer(initctx) {
         else
           val defn.MatchCase(instantiatedPat, reduced) =
             instantiateParamsSpec(instances, constrainedCaseLambda)(constrainedCaseLambda.resultType): @unchecked
-          if scrut <:< instantiatedPat then
+          if matchesPattern(instantiatedPat) then
             if disjoint then
               MatchResult.ReducedAndDisjoint
             else
