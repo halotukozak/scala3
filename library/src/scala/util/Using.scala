@@ -13,6 +13,7 @@
 package scala.util
 
 import scala.language.`2.13`
+import language.experimental.captureChecking
 import scala.annotation.nowarn
 import scala.util.control.{ControlThrowable, NonFatal}
 import scala.runtime.ScalaRunTime.nullForGC
@@ -159,7 +160,7 @@ object Using {
    *  @return a [[Try]] containing an exception if one or more were thrown,
    *         or the result of the operation if no exceptions were thrown
    */
-  def apply[R: Releasable, A](resource: => R)(f: R => A): Try[A] = Try { Using.resource(resource)(f) }
+  def apply[R: Releasable, A](resource: => R^)(f: R^ => A): Try[A]^{resource.only[caps.Control], f.only[caps.Control]} = Try { Using.resource(resource)(f) }
 
   /** A resource manager.
    *
@@ -274,7 +275,7 @@ object Using {
      *  @return a [[Try]] containing an exception if one or more were thrown,
      *         or the result of the operation if no exceptions were thrown
      */
-    def apply[A](op: Manager => A): Try[A] = Try { (new Manager).manage(op) }
+    def apply[A](op: Manager => A): Try[A]^{op.only[caps.Control]} = Try { (new Manager).manage(op) }
 
     private final class Resource[R](resource: R)(implicit releasable: Releasable[R]) {
       def release(): Unit = releasable.release(resource)
@@ -311,7 +312,7 @@ object Using {
    *  @return the result of the operation, if neither the operation nor
    *         releasing the resource throws
    */
-  def resource[R, A](resource: R)(body: R => A)(implicit releasable: Releasable[R]): A = {
+  def resource[R, A](resource: R^)(body: R^ => A)(implicit releasable: Releasable[R]): A = {
     if (resource == null) throw new NullPointerException("null resource")
 
     var toThrow: Throwable | Null = null
@@ -349,7 +350,7 @@ object Using {
   def resources[R1: Releasable, R2: Releasable, A](
       resource1: R1,
       resource2: => R2
-    )(body: (R1, R2) => A
+    )(body: (R1^, R2^) => A
   ): A =
     resource(resource1) { r1 =>
       resource(resource2) { r2 =>
@@ -378,7 +379,7 @@ object Using {
       resource1: R1,
       resource2: => R2,
       resource3: => R3
-    )(body: (R1, R2, R3) => A
+    )(body: (R1^, R2^, R3^) => A
   ): A =
     resource(resource1) { r1 =>
       resource(resource2) { r2 =>
@@ -412,7 +413,7 @@ object Using {
       resource2: => R2,
       resource3: => R3,
       resource4: => R4
-    )(body: (R1, R2, R3, R4) => A
+    )(body: (R1^, R2^, R3^, R4^) => A
   ): A =
     resource(resource1) { r1 =>
       resource(resource2) { r2 =>
@@ -443,7 +444,7 @@ object Using {
      *
      *  @param resource the resource to release
      */
-    def release(resource: R): Unit
+    def release(resource: R^): Unit
   }
 
   object Releasable {
@@ -451,7 +452,7 @@ object Using {
     //implicit val AutoCloseableIsReleasable: Releasable[AutoCloseable] = new Releasable[AutoCloseable] {}
     /** An implicit `Releasable` for [[java.lang.AutoCloseable AutoCloseables]]. */
     implicit object AutoCloseableIsReleasable extends Releasable[AutoCloseable] {
-      def release(resource: AutoCloseable): Unit = resource.close()
+      def release(resource: AutoCloseable^): Unit = resource.close()
     }
   }
 
