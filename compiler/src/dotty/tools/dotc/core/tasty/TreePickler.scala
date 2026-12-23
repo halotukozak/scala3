@@ -14,6 +14,7 @@ import Comments.{Comment, docCtx}
 import NameKinds.*
 import StdNames.nme
 import config.Config
+import config.Feature
 import config.Feature.sourceVersion
 import collection.mutable
 import reporting.Profile
@@ -352,6 +353,16 @@ class TreePickler(pickler: TastyPickler, attributes: Attributes) {
     if passesConditionForErroringBestEffortCode(tpt.isType) then pickleTree(tpt)
     else pickleErrorType()
 
+  private var inInlineBody = false
+
+  /** Marks inferred types, so that capture checking of an expansion can tell them apart. */
+  private def pickleBodyTpt(tpt: Tree)(using Context): Unit = tpt match
+    case tpt: InferredTypeTree if inInlineBody && Feature.ccEnabled && tpt.hasType =>
+      registerTreeAddr(tpt)
+      pickleType(AnnotatedType(tpt.tpe, Annotation(defn.InferredAnnot, tpt.span)))
+    case _ =>
+      pickleTpt(tpt)
+
   def pickleTreeUnlessEmpty(tree: Tree)(using Context): Unit = {
     if (!tree.isEmpty) pickleTree(tree)
   }
@@ -379,7 +390,7 @@ class TreePickler(pickler: TastyPickler, attributes: Attributes) {
           pickleParams
           tpt match {
             case _: Template | _: Hole => pickleTree(tpt)
-            case _ if tpt.isType => pickleTpt(tpt)
+            case _ if tpt.isType => pickleBodyTpt(tpt)
             case _ if ctx.isBestEffort => pickleErrorType()
           }
           if isOutlinePickle && sym.isTerm && isJavaPickle then
@@ -387,7 +398,9 @@ class TreePickler(pickler: TastyPickler, attributes: Attributes) {
             // then we will need to update the check here
             pickleElidedUnlessEmpty(rhs, tpt.tpe)
           else
-            pickleTreeUnlessEmpty(rhs)
+            val saved = inInlineBody
+            if sym.isInlineMethod then inInlineBody = true
+            try pickleTreeUnlessEmpty(rhs) finally inInlineBody = saved
           pickleModifiers(sym, mdef)
         }
       if sym.is(Method) && sym.owner.isClass then
@@ -554,7 +567,7 @@ class TreePickler(pickler: TastyPickler, attributes: Attributes) {
           pickleTpt(tpt)
         case Typed(expr, tpt) =>
           writeByte(TYPED)
-          withLength { pickleTree(expr); pickleTpt(tpt) }
+          withLength { pickleTree(expr); pickleBodyTpt(tpt) }
         case NamedArg(name, arg) =>
           writeByte(NAMEDARG)
           pickleName(name)
