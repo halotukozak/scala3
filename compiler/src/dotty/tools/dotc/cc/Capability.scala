@@ -943,6 +943,8 @@ object Capabilities:
     def maxSubsumes(y: Capability, canAddHidden: Boolean)(using ctx: Context)(using vs: VarState = VarState.Separate): Boolean =
       (this eq y)
       || this.match
+        case ReadOnly(GlobalAny) if y.isReadOnly && y.isKnownClassifiedAs(defn.Caps_Unscoped) =>
+          true
         case x: LocalCap =>
           def classifierOK =
             if y.tryClassifyAs(x.hiddenSet.classifier) then true
