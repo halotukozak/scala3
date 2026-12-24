@@ -188,7 +188,7 @@ object Using {
    *       }
    *       ```
    */
-  final class Manager private {
+  final class Manager private extends caps.SharedCapability {
     import Manager._
 
     private var closed = false
@@ -202,9 +202,9 @@ object Using {
      *  @param resource the resource to register with this manager
      *  @return the same `resource`, unmodified, to allow fluent use at the call site
      */
-    def apply[R: Releasable](resource: R): resource.type = {
+    def apply[R: Releasable](resource: R^): resource.type^{this} = {
       acquire(resource)
-      resource
+      resource.asInstanceOf[resource.type^{this}] // SAFETY: released before the manager's scope ends
     }
 
     /** Registers the specified resource with this manager, so that
@@ -213,13 +213,13 @@ object Using {
      *  @tparam R the type of the resource, which must have a `Releasable` instance
      *  @param resource the resource to register, must be non-null
      */
-    def acquire[R: Releasable](resource: R): Unit = {
+    def acquire[R: Releasable](resource: R^): Unit = {
       if (resource == null) throw new NullPointerException("null resource")
       if (closed) throw new IllegalStateException("Manager has already been closed")
-      resources = new Resource(resource) :: resources
+      resources = new Resource(caps.unsafe.unsafeAssumePure(resource)) :: resources // SAFETY: released before the manager's scope ends
     }
 
-    private def manage[A](op: Manager => A): A = {
+    private def manage[A](op: Manager^ => A): A = {
       var toThrow: Throwable | Null = null
       try {
         op(this)
@@ -275,7 +275,7 @@ object Using {
      *  @return a [[Try]] containing an exception if one or more were thrown,
      *         or the result of the operation if no exceptions were thrown
      */
-    def apply[A](op: Manager => A): Try[A]^{op.only[caps.Control]} = Try { (new Manager).manage(op) }
+    def apply[A](op: Manager^ => A): Try[A]^{op.only[caps.Control]} = Try { (new Manager).manage(op) }
 
     private final class Resource[R](resource: R)(implicit releasable: Releasable[R]) {
       def release(): Unit = releasable.release(resource)

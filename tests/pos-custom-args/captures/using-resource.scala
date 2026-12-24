@@ -31,3 +31,21 @@ def outer(r: FileReader^, other: FileReader^): Int =
 
 def generic[R: Using.Releasable](r: R): Int =
   Using.resource(r)(_ => 1)
+
+def managerDependent(path: String): Try[Int] =
+  Using.Manager { use =>
+    val file = use(new FileReader(path))
+    val buffered = use(new BufferedReader(file))
+    buffered.read()
+  }
+
+def managerSingleton(path: String): Try[Int] =
+  Using.Manager { use =>
+    val x = new FileReader(path)
+    val y: x.type^{use} = use(x)
+    y.read()
+  }
+
+def managerParam(path: String): Try[Int] =
+  def open()(using use: Using.Manager): FileReader^{use} = use(new FileReader(path))
+  Using.Manager { implicit use => open().read() }

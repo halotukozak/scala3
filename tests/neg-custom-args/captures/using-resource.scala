@@ -13,3 +13,9 @@ def leakApply(path: String) =
 
 def leakSecond(a: String, b: String) =
   Using.resources(new FileReader(a), new FileReader(b))((_, y) => () => y.read()) // error
+
+def leakManaged(path: String) =
+  Using.Manager(use => use(new FileReader(path))) // error
+
+def leakManagedClosure(path: String) =
+  Using.Manager { use => val r = use(new FileReader(path)); () => r.read() } // error
