@@ -3985,7 +3985,7 @@ object Types extends TypeUtils, TypeApplications {
      */
     def signature(sourceLanguage: SourceLanguage)(using Context): Signature =
       def computeSignature(using Context): Signature =
-        val resultSignature = resultType match
+        val resultSignature = resultType.stripped match
           case tp: MethodOrPoly => tp.signature(sourceLanguage)
           case tp: ExprType => tp.signature
           case tp =>
