@@ -711,7 +711,9 @@ class Setup extends PreRecheck, SymTransformer, SetupAPI:
       val tpt = toTypeTree(tree)
       val tpe = if isByNameParam(sym) then Recheck.mapExprType(tpt.tpe) else tpt.tpe
       var transformed =
+        // Function proxies stay explicit, inferring them lets results leak parameters
         if tpt.isInferred || sym.is(ModuleVal)
+            || sym.is(InlineProxy) && !defn.isFunctionType(sym.info.widenExpr)
         then transformInferredType(tpe, sym, typeArgFormal)
         else transformExplicitType(tpe, sym, tptToCheck = tpt)
       if boxed then transformed = transformed.boxDeeply
