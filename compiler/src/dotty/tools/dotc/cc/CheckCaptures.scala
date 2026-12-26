@@ -1273,12 +1273,19 @@ class CheckCaptures extends Recheck, SymTransformer:
 
       markFreeTypeArgs(tree.fun, meth, tree.args)
 
-      val funType = super.recheckTypeApply(tree, pt)
+      val funType = keepCapturesOfSkolemCast(tree, super.recheckTypeApply(tree, pt))
       val res = resultToAny(funType, Origin.ResultInstance(_, funType, tree))
       includeCallCaptures(tree.symbol, res, tree)
       checkContains(tree)
       res
     }
+
+    /** A cast back to an argument's skolem type must not drop the proxy's captures. */
+    private def keepCapturesOfSkolemCast(tree: TypeApply, castType: Type)(using Context): Type =
+      tree.fun match
+        case Select(qual, _) if tree.symbol == defn.Any_typeCast && castType.isInstanceOf[SkolemType] =>
+          castType.capturing(qual.nuType.captureSet)
+        case _ => castType
 
     /** Check that capture set of type argument subcaptures capture set of bounds.
      *  We don't check if
